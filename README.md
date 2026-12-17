@@ -1,0 +1,105 @@
+# SGCCV SCL mock bank
+
+A simulated Banco Azteca SCL cobranza API for testing SGCCV (ADC) on your machine: by hand as a Gestor, and in automated E2E tests. It needs Node.js 22.9 or later and has no dependencies, so there's no `npm install`.
+
+It behaves like the bank's specs, and like the PHP fake the backend's PHPUnit tests use (`tests/Support/FakeSclBank.php`):
+
+- **Sessions:** OAuth tokens and RSA key sets (`idAcceso`) that expire. Encrypted fields use RSA-OAEP with SHA-256, as ADC sends them.
+- **Gestiones:** it decrypts each gestión and validates the bank catalog pair (`catalog.json`, from `Catalogo_Gestiones_formateado.xlsx`), the firm, the comment and the date.
+- **Daily limit:** it enforces its own 2 gestiones per client per Mexico City day, separately from ADC's own limit.
+- **Search:** stored gestiones can be searched, with catalog descriptions and encrypted firm fields.
+- **Faults:** timeouts, lost responses, 201 without a folio, HTTP errors and mismatched keys, set up from a control panel.
+
+> **Local and QA only.** Never point production at it. Use synthetic data: the panel shows decrypted clients and comments.
+
+## Run it with the backend sandbox
+
+The backend sandbox (`php artisan testing:prepare`) seeds firm `cadmus59_01` with the integration already configured against this mock. Both read the same settings from `SGCCV_Backend/.env.sandbox`:
+
+```dotenv
+SCL_SANDBOX_BASE_URLS=http://127.0.0.1:9180
+SCL_USERNAME=adc-mock
+SCL_PASSWORD=<write one>        # the mock accepts it, ADC sends it
+MOCK_ADMIN_TOKEN=<write one>    # control panel password; Cypress uses it too
+```
+
+```bash
+npm run start:sandbox            # reads ../SGCCV_Backend/.env.sandbox
+```
+
+Then start the sandbox backend and frontend (`php artisan testing:run serve` and `php artisan testing:run frontend` in the backend repository). Log in at http://127.0.0.1:8058 as `gestor_cadmus59_01`, with `CADMUS59_PASSWORD` from `.env.sandbox`. Open one of the bank-format clients, for example `1-1-5901-1`, and save a gestión with action **TEL** and result **OK**: they carry the bank codes 812/2. Then, on the client's **Gestiones** page, click **Enviar al banco**.
+
+## Run it on its own
+
+```bash
+cp .env.example .env             # then write MOCK_SCL_PASSWORD and MOCK_ADMIN_TOKEN
+npm start
+```
+
+In ADC's environment, set:
+
+```dotenv
+SCL_SANDBOX_BASE_URLS=http://127.0.0.1:9180
+SCL_USERNAME=adc-mock            # = MOCK_SCL_USERNAME
+SCL_PASSWORD=...                 # = MOCK_SCL_PASSWORD
+```
+
+ADC calls the bank only over HTTPS on port 443 or 8080. The one exception is a loopback `http://127.0.0.1:<port>` or `http://localhost:<port>` origin, which it accepts only when `APP_ENV` is `local`, `testing` or `cadmus59` and only for Pruebas. So no certificate is needed. Then, as Superadministrador, configure the firm's SCL integration in **Pruebas** with that base URL, a firm id (any, unless `MOCK_FIRMS` lists them), key TTL 3600 and the Gestor mappings.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `MOCK_HOST`, `MOCK_PORT` | `127.0.0.1`, `9180` | Where it listens. |
+| `MOCK_SCL_USERNAME`, `MOCK_SCL_PASSWORD` | — | Credentials ADC must send. `SCL_USERNAME` and `SCL_PASSWORD` work too. |
+| `MOCK_ADMIN_TOKEN` | — | Control panel password, with any user name. |
+| `MOCK_FIRMS` | any firm | Accepted bank firm ids, as `id:name,id:name`. |
+| `MOCK_STATE_PATH` | `state/bank.json` | Where state is kept between restarts. Use `memory` to keep nothing. |
+| `MOCK_TIMEOUT_SECONDS` | `25` | How long a simulated timeout holds the connection before dropping it. ADC gives up after 20 s. |
+
+Changing the credentials or firms starts a fresh bank.
+
+## Control panel
+
+Open http://127.0.0.1:9180/__mock and log in with any user name and `MOCK_ADMIN_TOKEN` as the password.
+
+| To test… | Do this in the panel | Then in ADC |
+|---|---|---|
+| Normal registration | nothing | Send a gestión: *aceptada*, with a folio. It appears in the panel and in **Consultar en el banco**. |
+| Client already contacted twice today by another channel | **Seed today**: client, count 2 | Send: the bank rejects it. |
+| ADC's own limit | nothing | Send 3 gestiones for one client: ADC blocks the third before it reaches the bank. |
+| Bank saved it but the answer was lost | **Next failure**: Register gestión, *Bank saves it, response lost* | Send: *no se pudo confirmar* after about 20 s. A resend is blocked, and the panel shows the bank has it. |
+| Bank never saw it | *Timeout, bank never saw it* | Same message in ADC. The panel shows nothing stored. |
+| Codes not in the bank catalog | nothing; use action **OTHER** with result **OTHER** in the sandbox (812/99) | Send: rejected. |
+| Expired session | **Revoke all tokens**, or a Keys TTL below ADC's | Send: rejected. The next one re-authenticates. |
+| Bank outage | *HTTP 500* or *HTTP 503* | Send: *no se pudo confirmar*. Search: error message. |
+| Start over | **Forget client** or **Reset bank** | — |
+
+Each failure applies **once**, to the next matching request. **Bank rules** changes the daily limit, how the bank refuses an over-limit gestión (201 with `gestionesInvalidas`, HTTP 400 or HTTP 429), token and key lifetimes, and whether duplicate ids are stored.
+
+Scripts and tests use the same controls as JSON, with Basic auth:
+
+```bash
+curl -u qa:$MOCK_ADMIN_TOKEN http://127.0.0.1:9180/__mock/state
+curl -u qa:$MOCK_ADMIN_TOKEN "http://127.0.0.1:9180/__mock/usage?client=1-1-5901-1"
+curl -u qa:$MOCK_ADMIN_TOKEN -H 'Content-Type: application/json' -d '{"client":"1-1-5901-2","count":2}' http://127.0.0.1:9180/__mock/seed
+curl -u qa:$MOCK_ADMIN_TOKEN -H 'Content-Type: application/json' -d '{"operation":"submit","fault":"timeout_after"}' http://127.0.0.1:9180/__mock/fault
+```
+
+The other actions are `/settings`, `/forget`, `/clear-faults`, `/revoke` and `/reset`. `GET /__mock/health` needs no password.
+
+## Tests
+
+- `npm test` runs this project's tests: the bank rules, the encryption ADC uses, and the HTTP and control API.
+- In `SGCCV_Backend`, `tests/Feature/SclNodeMockContractTest.php` starts this mock and runs ADC's real SCL client against it. It is skipped when this folder isn't next to the backend; set `SCL_MOCK_PATH` to point at it.
+- With the sandbox running, `tests/Cadmus59/SclMockWorkflowTest.php` (`php artisan testing:run integration`) and `cypress/e2e/gestor/scl-mock.cy.js` in `SGCCV_Front` (`npm run cypress:start`) drive the Gestor workflow end to end.
+
+## What the specs leave open
+
+The mock makes a choice for each of these. Confirm them with the bank, then update the mock and `FakeSclBank` together.
+
+1. **How the third gestión is refused.** The default is a 201 with the gestión in `gestionesInvalidas`. HTTP 400 and 429 can be selected.
+2. **Which day counts:** the receipt date in `America/Mexico_City`, not `fechaHora`, across all firms and channels.
+3. **Duplicates are stored, not rejected.**
+4. **`fechaHoraExpiracion`** is sent as `dd/mm/yyyy HH:mm:ss`.
+5. **Token path:** both `/oauth2/v1/token` and `/socios-comerciales/oauth2/v1/token` are served.
+6. **Search** filters by the `fechaHora` date, newest first, up to 100 per page, with `origen` as `NO REGISTRADO`.
+7. **Portfolio ("cartera asignada")** is not checked.

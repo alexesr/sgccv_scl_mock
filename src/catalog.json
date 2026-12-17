@@ -1,0 +1,148 @@
+{
+  "_fuente": "Catalogo_Gestiones_formateado.xlsx (hoja Catálogo). idResultado = tipo de visita, idAccion = acción dentro del tipo.",
+  "resultados": {
+    "801": {
+      "descripcion": "CLIENTE NO ESTUVO",
+      "acciones": {
+        "1": "RECADO CON VECINO O CONOCIDO",
+        "2": "RECADO DEBAJO DE LA PUERTA",
+        "3": "RECADO CON FAMILIAR",
+        "5": "RECADO EN TRABAJO DEL CLIENTE",
+        "7": "FAMILIAR LO NIEGA",
+        "8": "SE REALIZO LLAMADA TELEFONICA EN CAMPO"
+      }
+    },
+    "802": {
+      "descripcion": "DICE QUE YA PAGO",
+      "acciones": {
+        "1": "PRESENTO COMPROBANTE"
+      }
+    },
+    "803": {
+      "descripcion": "SE CAMBIO DE DOMICILIO",
+      "acciones": {
+        "1": "INFORMO VECINO O CONOCIDO",
+        "2": "INFORMO FAMILIAR",
+        "5": "INFORMO PERSONA QUE VIVE AHI",
+        "6": "CASA VACIA HABITABLE",
+        "7": "CASA ABANDONADA EN RUINAS"
+      }
+    },
+    "804": {
+      "descripcion": "VISITA OBLIGADO SOLIDARIO",
+      "acciones": {
+        "1": "OS SIN VOLUNTAD DE PAGO",
+        "2": "OS NO ESTUVO",
+        "3": "OS AVISARA AL CLIENTE",
+        "7": "OS SE CAMBIO DE DOMICILIO",
+        "8": "OS FINADO",
+        "11": "OS NUNCA VIVIO AHI",
+        "15": "OS COMPROMISO DE PAGO",
+        "16": "OS SIN CAPACIDAD DE PAGO"
+      }
+    },
+    "807": {
+      "descripcion": "NUNCA VIVIO EN EL DOMICILIO",
+      "acciones": {
+        "4": "INFORMO VECINO O CONOCIDO",
+        "6": "INFORMO PERSONA QUE VIVE AHÍ",
+        "7": "FAMILIAR LO NIEGA, NO SE PUEDE DEJAR MENSAJE"
+      }
+    },
+    "808": {
+      "descripcion": "DOMICILIO INEXISTENTE",
+      "acciones": {
+        "1": "CASA SOLA/TERRENO BALDIO",
+        "2": "NO EXISTE NUMERO",
+        "3": "NO EXISTE LA CALLE",
+        "4": "NO EXISTE LA COLONIA"
+      }
+    },
+    "809": {
+      "descripcion": "CLIENTE FINADO",
+      "acciones": {
+        "7": "CLIENTE FINADO SIN DOCUMENTOS",
+        "8": "CLIENTE FINADO CON DOCUMENTOS"
+      }
+    },
+    "810": {
+      "descripcion": "COMPROMISO DE PAGO",
+      "acciones": {
+        "2": "OS PAGARA EN TIENDA",
+        "3": "CLIENTE PAGARA EN TIENDA"
+      }
+    },
+    "811": {
+      "descripcion": "SE NIEGA A PAGAR",
+      "acciones": {
+        "1": "NO RECONOCE LA COMPRA",
+        "2": "ACLARACION",
+        "4": "QUEJA DEL CLIENTE",
+        "10": "CLIENTE DICE QUE NUNCA VA A PAGAR",
+        "11": "SIN CAPACIDAD DE PAGO",
+        "12": "AGRESIÓN",
+        "13": "TURNAR A DEMANDA"
+      }
+    },
+    "812": {
+      "descripcion": "COBRANZA TELEFONICA DESPACHOS",
+      "acciones": {
+        "1": "TELEFONO INEXISTENTE",
+        "2": "TELEFONO EQUIVOCADO",
+        "3": "BUZÓN DE VOZ",
+        "4": "SMS ENVIADO",
+        "5": "EMAIL ENVIADO",
+        "6": "BLASTER ENVIADO",
+        "7": "CONTACTO CON TERCERO",
+        "8": "WHATSAPP ENVIADO",
+        "9": "TELEGRAMA ENVIADO",
+        "10": "LLAMADA ENTRANTE",
+        "11": "LLAMAR MÁS TARDE",
+        "12": "DEUDOR SIN TELÉFONOS"
+      }
+    },
+    "813": {
+      "descripcion": "IMR PLANES DE PAGO",
+      "acciones": {
+        "1": "SE GENERA PLAN DE PAGO",
+        "2": "SEGUIMIENTO PLAN DE PAGO"
+      }
+    },
+    "814": {
+      "descripcion": "OTROS",
+      "acciones": {
+        "1": "SE CONFIRMA SOLVENCIA DEL DEUDOR",
+        "2": "SE CONFIRMA SOLVENCIA DEL AVAL",
+        "3": "SE CONFIRMA QUE EL DEUDOR VIVE EN EL DOMICILIO",
+        "4": "POSIBLE FRAUDE",
+        "5": "CITA RECUPERACIÓN AUTOMOVIL",
+        "6": "COMENTAN QUE NO VIVE EN EL DOMICILIO"
+      }
+    },
+    "815": {
+      "descripcion": "DEMANDA MERCANTIL",
+      "acciones": {
+        "10": "DEMANDA ENVIADA SEPOMEX",
+        "11": "DEMANDA ENVIADA PRIVADO",
+        "12": "DEMANDA ENTREGADA CON FAMILIAR",
+        "13": "DEMANDA POR DEBAJO DE LA PUERTA",
+        "14": "ESCENARIO DE ALTO IMPACTO",
+        "15": "COMPROMISO DE PAGO"
+      }
+    },
+    "816": {
+      "descripcion": "GESTION POR CC INTERNO",
+      "acciones": {
+        "1": "LUGARES DE PAGO CERCANOS",
+        "2": "PAGO EN LINEA",
+        "3": "ALTERNATIVA DE PAGO",
+        "4": "HABLAR CON UN ASESOR",
+        "5": "CLIENTE TOMA LLAMADA",
+        "6": "LLAMADA LANZADA AL CLIENTE",
+        "7": "CAMPAÑA DE SMS",
+        "8": "CLIENTE INCORRECTO",
+        "9": "SE ENVIA SMS A CLIENTE CON PP ACTIVO"
+      }
+    }
+  }
+}
