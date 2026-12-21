@@ -5,7 +5,7 @@ import { configFromEnv, createMockServer, missingSettings } from './server.js'
 const config = configFromEnv()
 const missing = missingSettings(config)
 if (missing.length) {
-  console.error(`Write ${missing.join(', ')} in the mock's .env file (see .env.example),\nor start it with the backend sandbox settings: npm run start:sandbox`)
+  console.error(`Write ${missing.join(', ')} in the mock's .env file (see .env.example),\nor start it with the backend sandbox settings: npm run start:sandbox (or npm run dev:sandbox)`)
   process.exit(1)
 }
 

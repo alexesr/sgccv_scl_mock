@@ -5,11 +5,17 @@
   "description": "Simulated Banco Azteca SCL cobranza API for local, E2E and QA testing of SGCCV.",
   "type": "module",
   "main": "src/server.js",
-  "bin": { "sgccv-scl-mock": "src/main.js" },
-  "engines": { "node": ">=22.9" },
+  "bin": {
+    "sgccv-scl-mock": "src/main.js"
+  },
+  "engines": {
+    "node": ">=22.9"
+  },
   "scripts": {
     "start": "node --env-file-if-exists=.env src/main.js",
     "start:sandbox": "node --env-file=../SGCCV_Backend/.env.sandbox src/main.js",
+    "dev": "node --watch --env-file-if-exists=.env src/main.js",
+    "dev:sandbox": "node --watch --env-file=../SGCCV_Backend/.env.sandbox src/main.js",
     "test": "node --test"
   }
 }

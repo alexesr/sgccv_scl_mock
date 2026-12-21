@@ -25,6 +25,7 @@ MOCK_ADMIN_TOKEN=<write one>    # control panel password; Cypress uses it too
 
 ```bash
 npm run start:sandbox            # reads ../SGCCV_Backend/.env.sandbox
+npm run dev:sandbox              # same, restarting when src/ changes
 ```
 
 Then start the sandbox backend and frontend (`php artisan testing:run serve` and `php artisan testing:run frontend` in the backend repository). Log in at http://127.0.0.1:8058 as `gestor_cadmus59_01`, with `CADMUS59_PASSWORD` from `.env.sandbox`. Open one of the bank-format clients, for example `1-1-5901-1`, and save a gestión with action **TEL** and result **OK**: they carry the bank codes 812/2. Then, on the client's **Gestiones** page, click **Enviar al banco**.
@@ -34,7 +35,10 @@ Then start the sandbox backend and frontend (`php artisan testing:run serve` and
 ```bash
 cp .env.example .env             # then write MOCK_SCL_PASSWORD and MOCK_ADMIN_TOKEN
 npm start
+npm run dev                      # same, restarting when src/ changes
 ```
+
+In dev mode the bank's state survives restarts (`MOCK_STATE_PATH`), unless it is `memory`.
 
 In ADC's environment, set:
 
