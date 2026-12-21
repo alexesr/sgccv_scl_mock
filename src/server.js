@@ -153,6 +153,13 @@ export function createMockServer(config, { now } = {}) {
         bank.seed(client(), count)
         return `Seeded ${count} gestión(es) today for ${client()}.`
       }
+      case '/portfolio': {
+        const firm = scalar('firm') ?? ''
+        if (!/^[0-9]{1,50}$/.test(firm)) throw new RangeError('firm must be the numeric bank firm id.')
+        const clients = (scalar('clients') ?? '').split(/[\s,]+/).filter(Boolean)
+        bank.assignPortfolio(firm, clients)
+        return clients.length ? `Firm ${firm} may now report ${bank.portfolios[firm].length} client(s) only.` : `Firm ${firm} may report any client.`
+      }
       case '/forget':
         bank.forgetClient(client())
         return `Removed every gestión for ${client()}.`
@@ -178,6 +185,7 @@ export function createMockServer(config, { now } = {}) {
     return {
       settings: { daily_limit: bank.dailyLimit, quota_rejection: bank.quotaRejection, token_ttl: bank.tokenTtl, keys_ttl: bank.keysTtl, reject_duplicates: bank.rejectDuplicateIds },
       firms: bank.firms,
+      portfolios: bank.portfolios,
       pending_faults: bank.pendingFaults(),
       gestiones: bank.accepted().slice(-100).reverse().map(({ id, idDespacho, idGestor, cliente, idAccion, idResultado, comentario, fechaHora, origen, folio, recibida }) =>
         ({ id, idDespacho, idGestor, cliente, idAccion, idResultado, comentario, fechaHora, origen, folio, recibida: time(recibida) })),
@@ -211,7 +219,7 @@ h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 12px}
 section{background:#fff;border:1px solid #deded8;border-radius:8px;padding:16px}
 form{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:0 0 10px}
 label{display:flex;flex-direction:column;font-size:12px;color:#55554f;gap:2px}
-input,select{font:inherit;padding:5px 8px;border:1px solid #c9c9c2;border-radius:6px;background:#fff}
+input,select,textarea{font:inherit;padding:5px 8px;border:1px solid #c9c9c2;border-radius:6px;background:#fff}
 button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid #1d1d1b;background:#1d1d1b;color:#fff;cursor:pointer}
 .danger button{background:#fff;color:#9b1c1c;border-color:#9b1c1c}
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #ecece6;vertical-align:top}
@@ -237,6 +245,11 @@ ${form('/fault', `<label>Request${select('operation', { submit: 'Register gesti�
 <p class="help">Pending: ${faults}</p>
 ${form('/clear-faults', '', 'Clear pending', 'danger')}
 ${form('/revoke', '', 'Revoke all tokens', 'danger')}
+</section>
+<section><h2>Cartera asignada</h2>
+<p class="help">Clients assigned to a firm. Gestiones of that firm for other clients come back in gestionesInvalidas. Leave the list empty to accept any client.</p>
+<p class="help">Now: ${Object.keys(s.portfolios).length ? e(Object.entries(s.portfolios).map(([firm, list]) => `${firm}: ${list.join(', ')}`).join(' · ')) : 'no restriction'}</p>
+${form('/portfolio', '<label>Bank firm id<input name="firm" placeholder="59901" required></label><label>Clientes únicos (comma or space separated)<textarea name="clients" rows="2"></textarea></label>', 'Save portfolio')}
 </section>
 <section><h2>Bank rules</h2>
 ${form('/settings', `<label>Daily limit per client<input name="daily_limit" type="number" min="0" max="100" value="${e(cfg.daily_limit)}"></label><label>Over-limit answer${select('quota_rejection', {

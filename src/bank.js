@@ -121,6 +121,7 @@ export class Bank {
     this.pair = pair ?? generatePair()
     this.catalog = catalog === undefined ? CATALOG : catalog
     this.firms = { ...firms } // bank firm id => name; when not empty, other firm ids are refused
+    this.portfolios = {} // bank firm id => clients assigned to it ("cartera asignada"); a firm without an entry may report any client
     this.dailyLimit = 2
     this.quotaRejection = 'invalid_item'
     this.rejectDuplicateIds = false // the bank warns despachos not to resend, which suggests it stores duplicates
@@ -146,7 +147,7 @@ export class Bank {
 
   static fromJSON(data, options = {}) {
     const bank = new Bank({ username: data.username, password: data.password, pair: data.pair, firms: data.firms, ...options })
-    for (const key of ['dailyLimit', 'quotaRejection', 'rejectDuplicateIds', 'tokenTtl', 'keysTtl', 'maxPageSize', 'tokens', 'accesses', 'gestiones', 'faults', 'received', 'folioSequence', 'accessSequence']) {
+    for (const key of ['portfolios', 'dailyLimit', 'quotaRejection', 'rejectDuplicateIds', 'tokenTtl', 'keysTtl', 'maxPageSize', 'tokens', 'accesses', 'gestiones', 'faults', 'received', 'folioSequence', 'accessSequence']) {
       if (data[key] !== undefined) bank[key] = data[key]
     }
     return bank
@@ -155,6 +156,17 @@ export class Bank {
   // ---------------------------------------------------------------- controls
 
   registerFirm(id, name) { this.firms[String(id)] = String(name); return this }
+
+  /**
+   * Set the clients assigned to a firm ("cartera asignada"). The bank then refuses gestiones of that firm for any
+   * other client. An empty list removes the restriction, so every client is accepted for the firm again.
+   */
+  assignPortfolio(firm, clients) {
+    const list = [...new Set(clients.map(canonicalClient))]
+    if (list.length) this.portfolios[String(firm)] = list
+    else delete this.portfolios[String(firm)]
+    return this
+  }
 
   /** Queue a fault for the next call to an operation: one of FAULTS, an HTTP error status, or (in-process) a function. */
   failNext(operation, fault) {
@@ -393,6 +405,8 @@ export class Bank {
     }
     Object.assign(gestion, { idAccion: item.idAccion ?? null, idResultado: item.idResultado ?? null, comentario: item.comentario ?? null, fechaHora: item.fechaHora ?? null })
     if (Object.keys(this.firms).length && !Object.hasOwn(this.firms, gestion.idDespacho)) return [gestion, 'El despacho no está autorizado.']
+    const portfolio = this.portfolios[gestion.idDespacho]
+    if (portfolio && !portfolio.includes(gestion.cliente)) return [gestion, 'El cliente no pertenece a la cartera asignada al despacho.']
     for (const field of ['idAccion', 'idResultado']) {
       if (!isInt(gestion[field]) || gestion[field] < 0) return [gestion, `El campo ${field} es inválido.`]
     }

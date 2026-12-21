@@ -68,6 +68,7 @@ Open http://127.0.0.1:9180/__mock and log in with any user name and `MOCK_ADMIN_
 | ADC's own limit | nothing | Send 3 gestiones for one client: ADC blocks the third before it reaches the bank. |
 | Bank saved it but the answer was lost | **Next failure**: Register gestión, *Bank saves it, response lost* | Send: *no se pudo confirmar* after about 20 s. A resend is blocked, and the panel shows the bank has it. |
 | Bank never saw it | *Timeout, bank never saw it* | Same message in ADC. The panel shows nothing stored. |
+| Client not in the firm's portfolio ("cartera asignada") | **Cartera asignada**: the firm's bank id and the clients it may report, leaving the Gestor's client out | Send: rejected. Empty the list to accept any client again. |
 | Codes not in the bank catalog | nothing; use action **OTHER** with result **OTHER** in the sandbox (812/99) | Send: rejected. |
 | Expired session | **Revoke all tokens**, or a Keys TTL below ADC's | Send: rejected. The next one re-authenticates. |
 | Bank outage | *HTTP 500* or *HTTP 503* | Send: *no se pudo confirmar*. Search: error message. |
@@ -84,7 +85,7 @@ curl -u qa:$MOCK_ADMIN_TOKEN -H 'Content-Type: application/json' -d '{"client":"
 curl -u qa:$MOCK_ADMIN_TOKEN -H 'Content-Type: application/json' -d '{"operation":"submit","fault":"timeout_after"}' http://127.0.0.1:9180/__mock/fault
 ```
 
-The other actions are `/settings`, `/forget`, `/clear-faults`, `/revoke` and `/reset`. `GET /__mock/health` needs no password.
+The other actions are `/portfolio` (`{"firm":"59901","clients":"1-1-5901-1 1-1-5901-3"}`; an empty list lifts the rule), `/settings`, `/forget`, `/clear-faults`, `/revoke` and `/reset`. `GET /__mock/health` needs no password.
 
 ## Tests
 
@@ -102,4 +103,19 @@ The mock makes a choice for each of these. Confirm them with the bank, then upda
 4. **`fechaHoraExpiracion`** is sent as `dd/mm/yyyy HH:mm:ss`.
 5. **Token path:** both `/oauth2/v1/token` and `/socios-comerciales/oauth2/v1/token` are served.
 6. **Search** filters by the `fechaHora` date, newest first, up to 100 per page, with `origen` as `NO REGISTRADO`.
-7. **Portfolio ("cartera asignada")** is not checked.
+7. **Portfolio ("cartera asignada")** is checked only for firms given a list in the panel, and a client outside it comes back in `gestionesInvalidas` like any other invalid gestión. The bank's real answer (item, or whole-request 400) is unknown.
+8. **Field names.** The gestiones spec lists `fechaGestion` and `idResultadoGestion` as required, but defines and documents `fechaHora` and `idResultado`. ADC and the mock use `fechaHora` and `idResultado`, the names the properties, the examples and `gestionesInvalidas` use.
+9. **Keys id field.** The security spec's schema calls it `id`, its examples `idAcceso`. The mock sends `idAcceso`; ADC accepts either.
+
+## What the mock checks, against the bank's diagrams
+
+From *Registro de gestiones SCL/Smart* step 4, "Banco valida y procesa":
+
+| Bank check | Mock |
+|---|---|
+| Permisos | Basic auth for the token, Bearer token and `x-id-acceso` on every call, firm ids when `MOCK_FIRMS` is set. |
+| Cartera | Clients assigned to a firm, when the panel sets a list. |
+| Catálogos | Result/action pairs from *Catalogo_Gestiones_formateado.xlsx* (`src/catalog.json`). |
+| Reglas | Required comment, `yyyy-MM-dd HH:mm:ss` date, 2 gestiones per client and Mexico City day across every channel, 1 to 200 gestiones per request. |
+
+The portfolio download (*Descarga cartera*: `/campanias`, `/clientes`) is not mocked: ADC does not use it.

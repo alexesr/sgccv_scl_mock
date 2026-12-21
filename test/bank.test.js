@@ -113,6 +113,23 @@ describe('submitting gestiones', () => {
     assert.equal(bank.accepted().length, 0)
   })
 
+  it('refuses clients outside the firm\'s assigned portfolio, once one is set', () => {
+    const bank = newBank(), client = adc(bank)
+    bank.dailyLimit = 10
+    client.login()
+    const problem = () => client.submit([client.item()]).body.resultado.gestionesInvalidas[0]?.detalles
+    assert.equal(problem(), undefined, 'no portfolio set: any client is accepted')
+    bank.assignPortfolio('59987', ['1-1-1-1'])
+    assert.match(problem(), /no pertenece a la cartera asignada/)
+    bank.assignPortfolio('59987', ['01-03-2964-0028'])
+    assert.equal(problem(), undefined, 'clients are compared in canonical form')
+    bank.assignPortfolio('11111', ['1-1-1-1'])
+    assert.equal(problem(), undefined, 'another firm\'s portfolio does not apply')
+    bank.assignPortfolio('59987', [])
+    assert.deepEqual(Object.keys(bank.portfolios), ['11111'])
+    assert.throws(() => bank.assignPortfolio('59987', ['not-a-client']))
+  })
+
   it('stores duplicates by default and can reject them', () => {
     const bank = newBank(), client = adc(bank)
     bank.dailyLimit = 10
