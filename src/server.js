@@ -189,7 +189,7 @@ export function createMockServer(config, { now } = {}) {
       pending_faults: bank.pendingFaults(),
       gestiones: bank.accepted().slice(-100).reverse().map(({ id, idDespacho, idGestor, cliente, idAccion, idResultado, comentario, fechaHora, origen, folio, recibida }) =>
         ({ id, idDespacho, idGestor, cliente, idAccion, idResultado, comentario, fechaHora, origen, folio, recibida: time(recibida) })),
-      received: bank.received.slice(-50).reverse().map(r => ({ operation: r.operation, at: time(r.at), cliente: r.cliente ?? r.gestiones?.[0]?.cliente ?? null })),
+      received: bank.received.slice(-50).reverse().map(r => ({ operation: r.operation, gestion_ids: (r.gestiones || []).map(g => g.id), at: time(r.at), cliente: r.cliente ?? r.gestiones?.[0]?.cliente ?? null })),
     }
   }
 
