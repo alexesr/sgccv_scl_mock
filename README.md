@@ -28,7 +28,7 @@ npm run start:sandbox            # reads ../SGCCV_Backend/.env.sandbox
 npm run dev:sandbox              # same, restarting when src/ changes
 ```
 
-Then start the sandbox backend and frontend (`php artisan testing:run serve` and `php artisan testing:run frontend` in the backend repository). Log in at http://127.0.0.1:8058 as `gestor_prueba_01`, with `SANDBOX_USER_PASSWORD` from `.env.sandbox`. Open one of the bank-format clients, for example `1-1-5901-1`, and save a gestión with action **TEL** and result **OK**: they carry the bank codes 812/2. Then, on the client's **Gestiones** page, click **Enviar al banco**.
+Then start the sandbox backend and frontend (`php artisan testing:run serve` in the backend repository, `npm run serve:sandbox` in the frontend). Log in at http://127.0.0.1:8058 as `gestor_prueba_01`, with `SANDBOX_USER_PASSWORD` from `.env.sandbox`. Open one of the bank-format clients, for example `1-1-5901-1`, and save a gestión with action **TEL** and result **OK**: they carry the bank codes 812/2. Then, on the client's **Gestiones** page, click **Enviar al banco**.
 
 ## Run it on its own
 
@@ -95,7 +95,7 @@ The other actions are `/portfolio` (`{"firm":"59901","clients":"1-1-5901-1 1-1-5
 
 - `npm test` runs this project's tests: the bank rules, the encryption ADC uses, and the HTTP and control API.
 - In `SGCCV_Backend`, `tests/Feature/SclNodeMockContractTest.php` starts this mock and runs ADC's real SCL client against it. It is skipped when this folder isn't next to the backend; set `SCL_MOCK_PATH` to point at it.
-- With the sandbox running, `tests/Sandbox/SclMockWorkflowTest.php` (`php artisan testing:run integration`) and `cypress/e2e/gestor/scl-mock.cy.js` in `SGCCV_Front` (`npm run cypress:start`) drive the Gestor workflow end to end.
+- With the sandbox running, `tests/Sandbox/SclMockWorkflowTest.php` (`php artisan testing:run integration`) and `cypress/e2e/gestor/scl-mock.cy.js` in `SGCCV_Front` (`npm run cy:run`) drive the Gestor workflow end to end.
 
 ## What the specs leave open
 
