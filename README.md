@@ -28,7 +28,9 @@ npm run start:sandbox            # reads ../SGCCV_Backend/.env.sandbox
 npm run dev:sandbox              # same, restarting when src/ changes
 ```
 
-Then start the sandbox backend and frontend (`php artisan testing:run serve` in the backend repository, `npm run serve:sandbox` in the frontend). Log in at http://127.0.0.1:8058 as `gestor_prueba_01`, with `SANDBOX_USER_PASSWORD` from `.env.sandbox`. Open one of the bank-format clients, for example `1-1-5901-1`, and save a gestión with action **TEL** and result **OK**: they carry the bank codes 812/2. Then, on the client's **Gestiones** page, click **Enviar al banco**.
+Then start the sandbox backend and frontend (`php artisan testing:run serve` in the backend repository, `npm run serve:sandbox` in the frontend). Log in at http://127.0.0.1:8058 as `gestor_prueba_01`, with `SANDBOX_USER_PASSWORD` from `.env.sandbox`. Open one of the bank-format clients, for example `1-1-5901-1`, and save a gestión with action **TEL** and result **OK**: they carry the bank codes 812/2. After saving, ADC offers **Enviar a SCL**; with **Más tarde**, send it the same day from the client's **Gestiones** page (**Enviar a SCL** on its row).
+
+To review the integration, log in instead as `admin_pruebas`, the sandbox's Superadministrador, with the same password. Its first login asks you to set up two-factor authentication with an authenticator app. Then open **Despachos** → `prueba_01` → **Integración**: it shows the saved settings, the Gestor mapping, deliveries and logs. **Probar conexión guardada** gets a token and the encryption keys from this mock without sending a gestión.
 
 ## Run it on its own
 
