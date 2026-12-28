@@ -18,7 +18,7 @@ describe('crypto', () => {
   it('canonicalises clients like ADC and rejects other formats', () => {
     assert.equal(canonicalClient('01-003-2964-0028'), '1-3-2964-28')
     assert.equal(canonicalClient('0-0-0-0'), '0-0-0-0')
-    assert.throws(() => canonicalClient('CADMUS59_01-NEW'), RangeError)
+    assert.throws(() => canonicalClient('PRUEBA_01-NEW'), RangeError)
   })
 })
 

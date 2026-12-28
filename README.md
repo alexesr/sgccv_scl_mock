@@ -14,7 +14,7 @@ It behaves like the bank's specs, and like the PHP fake the backend's PHPUnit te
 
 ## Run it with the backend sandbox
 
-The backend sandbox (`php artisan testing:prepare`) seeds firm `cadmus59_01` with the integration already configured against this mock. Both read the same settings from `SGCCV_Backend/.env.sandbox`:
+The backend sandbox (`php artisan testing:prepare`) seeds firm `prueba_01` with the integration already configured against this mock. Both read the same settings from `SGCCV_Backend/.env.sandbox`:
 
 ```dotenv
 SCL_SANDBOX_BASE_URLS=http://127.0.0.1:9180
@@ -28,7 +28,7 @@ npm run start:sandbox            # reads ../SGCCV_Backend/.env.sandbox
 npm run dev:sandbox              # same, restarting when src/ changes
 ```
 
-Then start the sandbox backend and frontend (`php artisan testing:run serve` and `php artisan testing:run frontend` in the backend repository). Log in at http://127.0.0.1:8058 as `gestor_cadmus59_01`, with `CADMUS59_PASSWORD` from `.env.sandbox`. Open one of the bank-format clients, for example `1-1-5901-1`, and save a gestión with action **TEL** and result **OK**: they carry the bank codes 812/2. Then, on the client's **Gestiones** page, click **Enviar al banco**.
+Then start the sandbox backend and frontend (`php artisan testing:run serve` and `php artisan testing:run frontend` in the backend repository). Log in at http://127.0.0.1:8058 as `gestor_prueba_01`, with `SANDBOX_USER_PASSWORD` from `.env.sandbox`. Open one of the bank-format clients, for example `1-1-5901-1`, and save a gestión with action **TEL** and result **OK**: they carry the bank codes 812/2. Then, on the client's **Gestiones** page, click **Enviar al banco**.
 
 ## Run it on its own
 
@@ -48,7 +48,7 @@ SCL_USERNAME=adc-mock            # = MOCK_SCL_USERNAME
 SCL_PASSWORD=...                 # = MOCK_SCL_PASSWORD
 ```
 
-ADC calls the bank only over HTTPS on port 443 or 8080. The one exception is a loopback `http://127.0.0.1:<port>` or `http://localhost:<port>` origin, which it accepts only when `APP_ENV` is `local`, `testing` or `cadmus59` and only for Pruebas. So no certificate is needed. Then, as Superadministrador, configure the firm's SCL integration in **Pruebas** with that base URL, a firm id (any, unless `MOCK_FIRMS` lists them), key TTL 3600 and the Gestor mappings.
+ADC calls the bank only over HTTPS on port 443 or 8080. The one exception is a loopback `http://127.0.0.1:<port>` or `http://localhost:<port>` origin, which it accepts only when `APP_ENV` is `local`, `testing` or `sandbox` and only for Pruebas. So no certificate is needed. Then, as Superadministrador, configure the firm's SCL integration in **Pruebas** with that base URL, a firm id (any, unless `MOCK_FIRMS` lists them), key TTL 3600 and the Gestor mappings.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -95,7 +95,7 @@ The other actions are `/portfolio` (`{"firm":"59901","clients":"1-1-5901-1 1-1-5
 
 - `npm test` runs this project's tests: the bank rules, the encryption ADC uses, and the HTTP and control API.
 - In `SGCCV_Backend`, `tests/Feature/SclNodeMockContractTest.php` starts this mock and runs ADC's real SCL client against it. It is skipped when this folder isn't next to the backend; set `SCL_MOCK_PATH` to point at it.
-- With the sandbox running, `tests/Cadmus59/SclMockWorkflowTest.php` (`php artisan testing:run integration`) and `cypress/e2e/gestor/scl-mock.cy.js` in `SGCCV_Front` (`npm run cypress:start`) drive the Gestor workflow end to end.
+- With the sandbox running, `tests/Sandbox/SclMockWorkflowTest.php` (`php artisan testing:run integration`) and `cypress/e2e/gestor/scl-mock.cy.js` in `SGCCV_Front` (`npm run cypress:start`) drive the Gestor workflow end to end.
 
 ## What the specs leave open
 
