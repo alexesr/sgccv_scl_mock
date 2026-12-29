@@ -18,8 +18,8 @@ The backend sandbox (`php artisan testing:prepare`) seeds firm `prueba_01` with 
 
 ```dotenv
 SCL_SANDBOX_BASE_URLS=http://127.0.0.1:9180
-SCL_USERNAME=adc-mock
-SCL_PASSWORD=<write one>        # the mock accepts it, ADC sends it
+SCL_API_KEY=adc-mock
+SCL_API_SECRET=<write one>   # the mock accepts it, ADC sends it
 MOCK_ADMIN_TOKEN=<write one>    # control panel password; Cypress uses it too
 ```
 
@@ -35,7 +35,7 @@ To review the integration, log in instead as `admin_pruebas`, the sandbox's Supe
 ## Run it on its own
 
 ```bash
-cp .env.example .env             # then write MOCK_SCL_PASSWORD and MOCK_ADMIN_TOKEN
+cp .env.example .env             # then write MOCK_SCL_API_SECRET and MOCK_ADMIN_TOKEN
 npm start
 npm run dev                      # same, restarting when src/ changes
 ```
@@ -46,8 +46,8 @@ In ADC's environment, set:
 
 ```dotenv
 SCL_SANDBOX_BASE_URLS=http://127.0.0.1:9180
-SCL_USERNAME=adc-mock            # = MOCK_SCL_USERNAME
-SCL_PASSWORD=...                 # = MOCK_SCL_PASSWORD
+SCL_API_KEY=adc-mock            # = MOCK_SCL_API_KEY
+SCL_API_SECRET=...              # = MOCK_SCL_API_SECRET
 ```
 
 ADC calls the bank only over HTTPS on port 443 or 8080. The one exception is a loopback `http://127.0.0.1:<port>` or `http://localhost:<port>` origin, which it accepts only when `APP_ENV` is `local`, `testing` or `sandbox` and only for Pruebas. So no certificate is needed. Then, as Superadministrador, configure the firm's SCL integration in **Pruebas** with that base URL, a firm id (any, unless `MOCK_FIRMS` lists them), key TTL 3600 and the Gestor mappings.
@@ -55,7 +55,7 @@ ADC calls the bank only over HTTPS on port 443 or 8080. The one exception is a l
 | Setting | Default | Meaning |
 |---|---|---|
 | `MOCK_HOST`, `MOCK_PORT` | `127.0.0.1`, `9180` | Where it listens. |
-| `MOCK_SCL_USERNAME`, `MOCK_SCL_PASSWORD` | — | Credentials ADC must send. `SCL_USERNAME` and `SCL_PASSWORD` work too. |
+| `MOCK_SCL_API_KEY`, `MOCK_SCL_API_SECRET` | — | Credentials ADC must send. `SCL_API_KEY` and `SCL_API_SECRET` work too. |
 | `MOCK_ADMIN_TOKEN` | — | Control panel password, with any user name. |
 | `MOCK_FIRMS` | any firm | Accepted bank firm ids, as `id:name,id:name`. |
 | `MOCK_STATE_PATH` | `state/bank.json` | Where state is kept between restarts. Use `memory` to keep nothing. |

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
 import { Bank, canonicalClient, decrypt, encrypt, generatePair, KEYS } from '../src/bank.js'
-import { adc, CLIENT, clock, PASSWORD, USER } from './helpers.js'
+import { adc, CLIENT, clock, SECRET, KEY } from './helpers.js'
 
 let pair
 before(() => { pair = generatePair() })
-const newBank = (options = {}) => new Bank({ username: USER, password: PASSWORD, pair, ...options })
+const newBank = (options = {}) => new Bank({ key: KEY, secret: SECRET, pair, ...options })
 
 describe('crypto', () => {
   it('round-trips RSA-OAEP SHA-256 with bare Base64 DER keys of 2048 bits', () => {
@@ -26,8 +26,8 @@ describe('authentication', () => {
   it('issues tokens only for the right credentials and grant', () => {
     const bank = newBank()
     assert.equal(adc(bank).auth().status, 200)
-    assert.equal(bank.handle('POST', '/oauth2/v1/token', { authorization: 'Basic ' + Buffer.from(`${USER}:wrong`).toString('base64') }, { grant_type: 'client_credentials' }).status, 401)
-    assert.equal(bank.handle('POST', '/socios-comerciales/oauth2/v1/token', { authorization: 'Basic ' + Buffer.from(`${USER}:${PASSWORD}`).toString('base64') }, {}).status, 400)
+    assert.equal(bank.handle('POST', '/oauth2/v1/token', { authorization: 'Basic ' + Buffer.from(`${KEY}:wrong`).toString('base64') }, { grant_type: 'client_credentials' }).status, 401)
+    assert.equal(bank.handle('POST', '/socios-comerciales/oauth2/v1/token', { authorization: 'Basic ' + Buffer.from(`${KEY}:${SECRET}`).toString('base64') }, {}).status, 400)
     assert.equal(bank.receivedFor('auth')[0].headers.authorization, undefined, 'credentials are never kept')
   })
 

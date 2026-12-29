@@ -18,8 +18,8 @@ export function configFromEnv(env = process.env) {
   return {
     host: env.MOCK_HOST || '127.0.0.1',
     port: Number(env.MOCK_PORT || 9180),
-    username: env.MOCK_SCL_USERNAME || env.SCL_USERNAME || '',
-    password: env.MOCK_SCL_PASSWORD || env.SCL_PASSWORD || '',
+    key: env.MOCK_SCL_API_KEY || env.SCL_API_KEY || '',
+    secret: env.MOCK_SCL_API_SECRET || env.SCL_API_SECRET || '',
     adminToken: env.MOCK_ADMIN_TOKEN || '',
     firms: parseFirms(env.MOCK_FIRMS || ''),
     statePath: env.MOCK_STATE_PATH || resolve(dirname(new URL(import.meta.url).pathname), '../state/bank.json'),
@@ -35,7 +35,7 @@ function parseFirms(value) {
 }
 
 export function missingSettings(config) {
-  return [['username', 'MOCK_SCL_USERNAME (or SCL_USERNAME)'], ['password', 'MOCK_SCL_PASSWORD (or SCL_PASSWORD)'], ['adminToken', 'MOCK_ADMIN_TOKEN']]
+  return [['key', 'MOCK_SCL_API_KEY (or SCL_API_KEY)'], ['secret', 'MOCK_SCL_API_SECRET (or SCL_API_SECRET)'], ['adminToken', 'MOCK_ADMIN_TOKEN']]
     .filter(([key]) => !config[key]).map(([, name]) => name)
 }
 
@@ -43,7 +43,7 @@ export function createMockServer(config, { now } = {}) {
   const missing = missingSettings(config)
   if (missing.length) throw new Error(`Write ${missing.join(', ')} in the mock's .env file (see .env.example).`)
   const persist = config.statePath !== 'memory'
-  const newBank = () => new Bank({ username: config.username, password: config.password, firms: config.firms, now })
+  const newBank = () => new Bank({ key: config.key, secret: config.secret, firms: config.firms, now })
   let bank = load()
   const holds = new Set()
 
@@ -52,7 +52,7 @@ export function createMockServer(config, { now } = {}) {
     try {
       const data = JSON.parse(readFileSync(config.statePath, 'utf8'))
       // Credentials or firms changed in .env: start over rather than keep answering with the old ones.
-      if (data.username !== config.username || data.password !== config.password || JSON.stringify(data.firms) !== JSON.stringify(config.firms)) return newBank()
+      if (data.key !== config.key || data.secret !== config.secret || JSON.stringify(data.firms) !== JSON.stringify(config.firms)) return newBank()
       return Bank.fromJSON(data, { now })
     } catch {
       return newBank()

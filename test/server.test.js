@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
 import { encrypt, KEYS, SUBMIT } from '../src/bank.js'
 import { configFromEnv, createMockServer, missingSettings } from '../src/server.js'
-import { CLIENT, PASSWORD, USER } from './helpers.js'
+import { CLIENT, SECRET, KEY } from './helpers.js'
 
 const ADMIN = 'admin-token-for-tests'
 const admin = { authorization: 'Basic ' + Buffer.from(`qa:${ADMIN}`).toString('base64') }
@@ -13,8 +13,8 @@ const json = { 'content-type': 'application/json' }
 
 describe('configuration', () => {
   it('reads the backend sandbox names as a fallback and reports what is missing', () => {
-    const config = configFromEnv({ SCL_USERNAME: 'adc-mock', SCL_PASSWORD: 'p', MOCK_FIRMS: '59987:Despacho de prueba, 1' })
-    assert.equal(config.username, 'adc-mock')
+    const config = configFromEnv({ SCL_API_KEY: 'adc-mock', SCL_API_SECRET: 'p', MOCK_FIRMS: '59987:Despacho de prueba, 1' })
+    assert.equal(config.key, 'adc-mock')
     assert.deepEqual(config.firms, { 59987: 'Despacho de prueba', 1: 'DESPACHO 1' })
     assert.deepEqual(missingSettings(config), ['MOCK_ADMIN_TOKEN'])
     assert.throws(() => createMockServer(config), /MOCK_ADMIN_TOKEN/)
@@ -25,7 +25,7 @@ describe('HTTP server', () => {
   let mock, base, dir
   before(async () => {
     dir = mkdtempSync(join(tmpdir(), 'scl-mock-'))
-    mock = createMockServer({ host: '127.0.0.1', port: 0, username: USER, password: PASSWORD, adminToken: ADMIN, firms: { 59987: 'Despacho de prueba' }, statePath: join(dir, 'bank.json'), timeoutSeconds: 0 })
+    mock = createMockServer({ host: '127.0.0.1', port: 0, key: KEY, secret: SECRET, adminToken: ADMIN, firms: { 59987: 'Despacho de prueba' }, statePath: join(dir, 'bank.json'), timeoutSeconds: 0 })
     const address = await mock.listen()
     base = `http://127.0.0.1:${address.port}`
   })
@@ -36,7 +36,7 @@ describe('HTTP server', () => {
 
   async function login() {
     const token = await (await http('/oauth2/v1/token', { method: 'POST',
-      headers: { authorization: 'Basic ' + Buffer.from(`${USER}:${PASSWORD}`).toString('base64'), 'content-type': 'application/x-www-form-urlencoded' },
+      headers: { authorization: 'Basic ' + Buffer.from(`${KEY}:${SECRET}`).toString('base64'), 'content-type': 'application/x-www-form-urlencoded' },
       body: 'grant_type=client_credentials' })).json()
     const keys = (await (await http(KEYS, { headers: { authorization: `Bearer ${token.access_token}` } })).json()).resultado
     return { token: token.access_token, keys }
@@ -102,11 +102,11 @@ describe('HTTP server', () => {
 
   it('keeps state between restarts in a private file, and reset starts over', async () => {
     assert.equal(statSync(join(dir, 'bank.json')).mode & 0o777, 0o600)
-    const again = createMockServer({ host: '127.0.0.1', port: 0, username: USER, password: PASSWORD, adminToken: ADMIN, firms: { 59987: 'Despacho de prueba' }, statePath: join(dir, 'bank.json'), timeoutSeconds: 0 })
+    const again = createMockServer({ host: '127.0.0.1', port: 0, key: KEY, secret: SECRET, adminToken: ADMIN, firms: { 59987: 'Despacho de prueba' }, statePath: join(dir, 'bank.json'), timeoutSeconds: 0 })
     assert.ok(again.bank.accepted().length > 0)
     assert.equal((await control('/reset', {})).status, 200)
     assert.equal((await (await http('/__mock/state', { headers: admin })).json()).gestiones.length, 0)
-    const changed = createMockServer({ host: '127.0.0.1', port: 0, username: USER, password: 'another', adminToken: ADMIN, firms: {}, statePath: join(dir, 'bank.json'), timeoutSeconds: 0 })
-    assert.equal(changed.bank.password, 'another', 'new credentials in .env start a fresh bank')
+    const changed = createMockServer({ host: '127.0.0.1', port: 0, key: KEY, secret: 'another', adminToken: ADMIN, firms: {}, statePath: join(dir, 'bank.json'), timeoutSeconds: 0 })
+    assert.equal(changed.bank.secret, 'another', 'new credentials in .env start a fresh bank')
   })
 })

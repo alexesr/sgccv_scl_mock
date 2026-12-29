@@ -1,7 +1,7 @@
 import { decrypt, encrypt, KEYS, SEARCH, SUBMIT } from '../src/bank.js'
 
-export const USER = 'bank-user'
-export const PASSWORD = 'bank-password-for-tests'
+export const KEY = 'bank-key'
+export const SECRET = 'bank-secret-for-tests'
 export const CLIENT = '1-3-2964-28'
 
 /** A clock tests can move: { now, travel(seconds) }. */
@@ -12,7 +12,7 @@ export function clock(start = '2026-12-17T16:00:00Z') {
 
 /** Talks to a Bank in-process the way ADC does over HTTP. */
 export function adc(bank, { origin = '4' } = {}) {
-  const basic = 'Basic ' + Buffer.from(`${USER}:${PASSWORD}`).toString('base64')
+  const basic = 'Basic ' + Buffer.from(`${KEY}:${SECRET}`).toString('base64')
   const session = {}
   const call = (method, path, body = {}, extra = {}) => bank.handle(method, path, {
     authorization: `Bearer ${session.token}`, 'x-id-acceso': session.keys?.idAcceso, 'x-id-origen': origin, ...extra }, body)

@@ -110,13 +110,13 @@ const isInt = v => Number.isInteger(v)
 
 export class Bank {
   /**
-   * @param {{username: string, password: string, pair?: {public: string, private: string}, catalog?: object|null,
+   * @param {{key: string, secret: string, pair?: {public: string, private: string}, catalog?: object|null,
    *          firms?: Record<string, string>, now?: () => Date}} options
    */
-  constructor({ username, password, pair, catalog, firms = {}, now = () => new Date() }) {
-    if (!username || !password) throw new Error('The mock bank needs a username and password.')
-    this.username = username
-    this.password = password
+  constructor({ key, secret, pair, catalog, firms = {}, now = () => new Date() }) {
+    if (!key || !secret) throw new Error('The mock bank needs an API key and secret.')
+    this.key = key
+    this.secret = secret
     this.now = now
     this.pair = pair ?? generatePair()
     this.catalog = catalog === undefined ? CATALOG : catalog
@@ -146,7 +146,7 @@ export class Bank {
   }
 
   static fromJSON(data, options = {}) {
-    const bank = new Bank({ username: data.username, password: data.password, pair: data.pair, firms: data.firms, ...options })
+    const bank = new Bank({ key: data.key, secret: data.secret, pair: data.pair, firms: data.firms, ...options })
     for (const key of ['portfolios', 'dailyLimit', 'quotaRejection', 'rejectDuplicateIds', 'tokenTtl', 'keysTtl', 'maxPageSize', 'tokens', 'accesses', 'gestiones', 'faults', 'received', 'folioSequence', 'accessSequence']) {
       if (data[key] !== undefined) bank[key] = data[key]
     }
@@ -265,7 +265,7 @@ export class Bank {
   // ---------------------------------------------------------------- endpoints
 
   token(headers, body) {
-    const expected = 'Basic ' + Buffer.from(`${this.username}:${this.password}`).toString('base64')
+    const expected = 'Basic ' + Buffer.from(`${this.key}:${this.secret}`).toString('base64')
     if (!safeEqual(expected, headers.authorization ?? '')) {
       // OAuth endpoint: not covered by the specs, so an OAuth-style body.
       return { status: 401, body: { error: 'invalid_client', error_description: 'Credenciales inválidas.' } }
