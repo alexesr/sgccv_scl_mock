@@ -182,19 +182,31 @@ describe('faults', () => {
     assert.deepEqual(bank.pendingFaults(), {})
   })
 
-  it('mismatched keys return a private key from another pair', () => {
+  it('returns accesoPublico and accesoPrivado from two different pairs, as api.bancoazteca.com does', () => {
+    const bank = newBank(), client = adc(bank)
+    const session = client.login()
+    assert.throws(() => decrypt(encrypt('x', session.keys.accesoPublico), session.keys.accesoPrivado), 'not one pair')
+    assert.equal(Buffer.from(session.keys.accesoSimetrico, 'base64').length, 32)
+    assert.equal(Buffer.from(session.keys.codigoAutentificacionHash, 'base64').length, 32)
+    // A rejected gestión comes back with its id encrypted for ADC, so accesoPrivado reads it.
+    const answer = client.submit([client.item({ idAccion: 99 })])
+    assert.equal(answer.status, 201)
+    assert.equal(client.decrypt(answer.body.resultado.gestionesInvalidas[0].id), '1')
+  })
+
+  it('weak keys return a 1024-bit private key', () => {
     const bank = newBank(), client = adc(bank)
     client.auth()
-    bank.failNext('keys', 'mismatched_keys')
+    bank.failNext('keys', 'weak_keys')
     const session = client.login()
-    assert.throws(() => decrypt(encrypt('x', session.keys.accesoPublico), session.keys.accesoPrivado))
+    assert.ok(Buffer.from(session.keys.accesoPrivado, 'base64').length < 700, 'a 1024-bit PKCS#8 key is about 630 bytes')
   })
 
   it('rejects unknown faults and non-error statuses', () => {
     const bank = newBank()
     assert.throws(() => bank.failNext('submit', 'explode'), RangeError)
     assert.throws(() => bank.failNext('submit', 200), RangeError)
-    assert.throws(() => bank.failNext('submit', 'mismatched_keys'), RangeError)
+    assert.throws(() => bank.failNext('submit', 'weak_keys'), RangeError)
     assert.throws(() => bank.failNext('delete', 500), RangeError)
   })
 })

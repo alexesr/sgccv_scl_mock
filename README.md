@@ -8,7 +8,7 @@ It behaves like the bank's specs, and like the PHP fake the backend's PHPUnit te
 - **Gestiones:** it decrypts each gestión and validates the bank catalog pair (`catalog.json`, from `Catalogo_Gestiones_formateado.xlsx`), the firm, the comment and the date.
 - **Daily limit:** it enforces its own 2 gestiones per client per Mexico City day, separately from ADC's own limit.
 - **Search:** stored gestiones can be searched, with catalog descriptions and encrypted firm fields.
-- **Faults:** timeouts, lost responses, 201 without a folio, HTTP errors and mismatched keys, set up from a control panel.
+- **Faults:** timeouts, lost responses, 201 without a folio, HTTP errors and a weak 1024-bit key, set up from a control panel.
 
 > **Local and QA only.** Never point production at it. Use synthetic data: the panel shows decrypted clients and comments.
 
@@ -130,6 +130,7 @@ The mock makes a choice for each of these. Confirm them with the bank, then upda
 7. **Portfolio ("cartera asignada")** is checked only for firms given a list in the panel, and a client outside it comes back in `gestionesInvalidas` like any other invalid gestión. The bank's real answer (item, or whole-request 400) is unknown.
 8. **Field names.** The gestiones spec lists `fechaGestion` and `idResultadoGestion` as required, but defines and documents `fechaHora` and `idResultado`. ADC and the mock use `fechaHora` and `idResultado`, the names the properties, the examples and `gestionesInvalidas` use.
 9. **Keys id field.** The security spec's schema calls it `id`, its examples `idAcceso`. The mock sends `idAcceso`; ADC accepts either.
+10. **Two key pairs.** `api.bancoazteca.com` returns `accesoPublico` and `accesoPrivado` from different pairs: ADC encrypts with `accesoPublico` and decrypts the bank's answers with `accesoPrivado`. The mock does the same, re-encrypts the id of a rejected gestión for ADC, and also sends `accesoSimetrico` and `codigoAutentificacionHash` (32 random bytes each, unused so far).
 
 ## What the mock checks, against the bank's diagrams
 

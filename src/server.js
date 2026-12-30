@@ -319,7 +319,7 @@ ${form('/forget', '<label>Cliente único<input name="client" required></label>',
 <section><h2>Next failure</h2>
 <p class="help">Applies once, to the next matching request. Timeouts hold the connection ${e(config.timeoutSeconds)} s (ADC gives up after 20 s), then drop it.</p>
 ${form('/fault', `<label>Request${select('operation', { submit: 'Register gestión', search: 'Search history', keys: 'Get keys', auth: 'Get token' })}</label><label>Failure${select('fault', {
-    timeout_after: 'Bank saves it, response lost', timeout_before: 'Timeout, bank never saw it', ambiguous_201: '201 without folio', mismatched_keys: 'Mismatched keys (Get keys only)',
+    timeout_after: 'Bank saves it, response lost', timeout_before: 'Timeout, bank never saw it', ambiguous_201: '201 without folio', weak_keys: 'Weak 1024-bit private key (Get keys only)',
     500: 'HTTP 500', 401: 'HTTP 401', 400: 'HTTP 400', 503: 'HTTP 503' })}</label>`, 'Queue')}
 <p class="help">Pending: ${faults}</p>
 ${form('/clear-faults', '', 'Clear pending', 'danger')}

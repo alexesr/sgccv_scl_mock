@@ -25,8 +25,8 @@ export const QUOTA_REJECTIONS = ['invalid_item', 'http_400', 'http_429']
 /** timeout_before: the connection fails before the bank processes the request.
  *  timeout_after: the bank processes the request, then the response is lost.
  *  ambiguous_201: HTTP 201 without a folio.
- *  mismatched_keys: (keys only) the public and private keys returned do not belong together. */
-export const FAULTS = ['timeout_before', 'timeout_after', 'ambiguous_201', 'mismatched_keys']
+ *  weak_keys: (keys only) accesoPrivado is a 1024-bit key, which ADC must refuse. */
+export const FAULTS = ['timeout_before', 'timeout_after', 'ambiguous_201', 'weak_keys']
 
 const GESTIONES_CODE = 'Socios-Comerciales-Investigacion-Cobranza-Cobranza-Legal-Gestiones-Cobranza'
 const SECURITY_CODE = 'Socios-Comerciales-Cobranza-Seguridad'
@@ -39,9 +39,9 @@ export const CATALOG = JSON.parse(readFileSync(new URL('./catalog.json', import.
 // ------------------------------------------------------------------ crypto (RSA-OAEP, SHA-256 hash and MGF1)
 
 /** Bare Base64 DER keys, as in the bank's examples (Java Key.getEncoded()). */
-export function generatePair() {
+export function generatePair(bits = 2048) {
   const { publicKey, privateKey } = generateKeyPairSync('rsa', {
-    modulusLength: 2048,
+    modulusLength: bits,
     publicKeyEncoding: { type: 'spki', format: 'der' },
     privateKeyEncoding: { type: 'pkcs8', format: 'der' },
   })
@@ -110,15 +110,18 @@ const isInt = v => Number.isInteger(v)
 
 export class Bank {
   /**
-   * @param {{key: string, secret: string, pair?: {public: string, private: string}, catalog?: object|null,
+   * Like api.bancoazteca.com, accesoPublico and accesoPrivado come from two different pairs: `pair` is the one ADC
+   * encrypts with (the bank keeps its private half), `replyPair` the one the bank encrypts its answers with.
+   * @param {{key: string, secret: string, pair?: {public: string, private: string}, replyPair?: {public: string, private: string}, catalog?: object|null,
    *          firms?: Record<string, string>, now?: () => Date}} options
    */
-  constructor({ key, secret, pair, catalog, firms = {}, now = () => new Date() }) {
+  constructor({ key, secret, pair, replyPair, catalog, firms = {}, now = () => new Date() }) {
     if (!key || !secret) throw new Error('The mock bank needs an API key and secret.')
     this.key = key
     this.secret = secret
     this.now = now
     this.pair = pair ?? generatePair()
+    this.replyPair = replyPair ?? generatePair()
     this.catalog = catalog === undefined ? CATALOG : catalog
     this.firms = { ...firms } // bank firm id => name; when not empty, other firm ids are refused
     this.portfolios = {} // bank firm id => clients assigned to it ("cartera asignada"); a firm without an entry may report any client
@@ -129,24 +132,24 @@ export class Bank {
     this.keysTtl = 3600 // sent to the client as resultado.fechaHoraExpiracion
     this.maxPageSize = 100
     this.tokens = {} // token => expiry (ms)
-    this.accesses = {} // idAcceso => {public, private, expires (ms)}
+    this.accesses = {} // idAcceso => {public, private (what ADC gets), bankPrivate, bankPublic, expires (ms)}
     this.gestiones = []
     this.faults = {} // operation => queued faults
     this.received = []
     this.folioSequence = 0
     this.accessSequence = 100000
-    this.otherPair = null
+    this.weakPair = null
   }
 
   // ---------------------------------------------------------------- persistence
 
   toJSON() {
-    const { now, catalog, otherPair, ...state } = this
+    const { now, catalog, weakPair, ...state } = this
     return { ...state, faults: Object.fromEntries(Object.entries(this.faults).map(([k, v]) => [k, v.filter(f => typeof f !== 'function')])) }
   }
 
   static fromJSON(data, options = {}) {
-    const bank = new Bank({ key: data.key, secret: data.secret, pair: data.pair, firms: data.firms, ...options })
+    const bank = new Bank({ key: data.key, secret: data.secret, pair: data.pair, replyPair: data.replyPair, firms: data.firms, ...options })
     for (const key of ['portfolios', 'dailyLimit', 'quotaRejection', 'rejectDuplicateIds', 'tokenTtl', 'keysTtl', 'maxPageSize', 'tokens', 'accesses', 'gestiones', 'faults', 'received', 'folioSequence', 'accessSequence']) {
       if (data[key] !== undefined) bank[key] = data[key]
     }
@@ -173,7 +176,7 @@ export class Bank {
     if (!OPERATIONS.includes(operation)) throw new RangeError(`Unknown operation: ${operation}`)
     if (typeof fault === 'string' && /^\d+$/.test(fault)) fault = Number(fault)
     if (typeof fault === 'string' && !FAULTS.includes(fault)) throw new RangeError(`Unknown fault: ${fault}`)
-    if (fault === 'mismatched_keys' && operation !== 'keys') throw new RangeError('mismatched_keys only applies to the keys operation.')
+    if (fault === 'weak_keys' && operation !== 'keys') throw new RangeError('weak_keys only applies to the keys operation.')
     if (typeof fault === 'number' && (!isInt(fault) || fault < 400 || fault > 599)) throw new RangeError('An injected HTTP status must be an error status (400-599).')
     if (!['string', 'number', 'function'].includes(typeof fault)) throw new RangeError('Unknown fault.')
     ;(this.faults[operation] ??= []).push(fault)
@@ -279,9 +282,10 @@ export class Bank {
   keys(headers, fault) {
     if (!this.validToken(headers)) return this.error(401, SECURITY_CODE, '143401', 'No autorizado.')
     const id = String(this.accessSequence++)
-    this.accesses[id] = { ...this.pair, expires: this.now().getTime() + this.keysTtl * 1000 }
+    this.accesses[id] = { public: this.pair.public, private: this.replyPair.private, bankPrivate: this.pair.private, bankPublic: this.replyPair.public,
+      expires: this.now().getTime() + this.keysTtl * 1000 }
     const result = this.keysResult(id)
-    if (fault === 'mismatched_keys') result.accesoPrivado = (this.otherPair ??= generatePair()).private
+    if (fault === 'weak_keys') result.accesoPrivado = (this.weakPair ??= generatePair(1024)).private
     return { status: 200, body: { folio: this.folio(), mensaje: 'Operación exitosa.', resultado: result } }
   }
 
@@ -295,7 +299,11 @@ export class Bank {
   keysResult(id) {
     const a = this.accesses[id], p = mx(new Date(a.expires))
     // The spec's example uses d/m/Y H:i:s; its schema example uses Y-m-d H:i:s.
-    return { idAcceso: id, accesoPublico: a.public, accesoPrivado: a.private, fechaHoraExpiracion: `${p.D}/${p.M}/${p.Y} ${p.h}:${p.m}:${p.s}` }
+    // accesoSimetrico and codigoAutentificacionHash: 32 random bytes each, as the bank sends; nothing uses them yet.
+    a.symmetric ??= randomBytes(32).toString('base64')
+    a.hmac ??= randomBytes(32).toString('base64')
+    return { idAcceso: id, accesoPublico: a.public, accesoPrivado: a.private, fechaHoraExpiracion: `${p.D}/${p.M}/${p.Y} ${p.h}:${p.m}:${p.s}`,
+      accesoSimetrico: a.symmetric, codigoAutentificacionHash: a.hmac }
   }
 
   submit(headers, body) {
@@ -319,7 +327,7 @@ export class Bank {
         overQuota++
       }
       record.problems.push(problem)
-      if (problem !== null) { invalid.push(this.invalidItem(item, problem)); continue }
+      if (problem !== null) { invalid.push(this.invalidItem(item, problem, gestion.id, headers['x-id-acceso'])); continue }
       this.gestiones.push({ ...gestion, origen: headers['x-id-origen'], recibida: this.now().getTime(), folio })
     }
     // Whole-request rejection modes only apply when every gestión failed on quota alone.
@@ -353,7 +361,7 @@ export class Bank {
       return { status: 204, body: null, headers: { 'x-folio': folio, 'x-codigo': `204.${GESTIONES_CODE}.SRA001`,
         'x-mensaje': 'Operación Exitosa, no se encontro información', 'x-detalle': 'La base de datos no retorno valores.' } }
     }
-    const key = this.accesses[headers['x-id-acceso']].public
+    const access = this.accesses[headers['x-id-acceso']], key = access.bankPublic ?? access.public
     const gestiones = slice.map(g => {
       const day = g.fechaHora.slice(0, 10), [y, m, d] = day.split('-')
       const result = this.catalog?.[String(g.idResultado)]
@@ -394,7 +402,7 @@ export class Bank {
   /** @returns {[object, string|null]} the decrypted gestión and the reason it is invalid, if any */
   decode(item, access) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return [{}, 'Gestión con formato inválido.']
-    const key = this.accesses[access].private
+    const key = this.accesses[access].bankPrivate ?? this.accesses[access].private
     const gestion = {}
     try {
       for (const [field, required] of [['id', false], ['idDespacho', true], ['idGestor', false]]) {
@@ -421,16 +429,18 @@ export class Bank {
     return [gestion, null]
   }
 
-  /** Echo the client's ciphertexts: they were made with accesoPublico, so the client can decrypt them. */
-  invalidItem(item, problem) {
+  /** The id goes back encrypted for ADC (the reply pair), so accesoPrivado decrypts it; if it was unreadable, as sent. */
+  invalidItem(item, problem, id = null, access = null) {
     item = item && typeof item === 'object' ? item : {}
-    return { id: item.id ?? null, idGestor: item.idGestor ?? null, idResultado: isInt(item.idResultado) ? item.idResultado : null,
+    const a = access === null ? null : this.accesses[access]
+    const returnedId = id !== null && id !== undefined && a ? encrypt(id, a.bankPublic ?? a.public) : (item.id ?? null)
+    return { id: returnedId, idGestor: item.idGestor ?? null, idResultado: isInt(item.idResultado) ? item.idResultado : null,
       detalles: problem, clienteUnico: item.clienteUnico && typeof item.clienteUnico === 'object' ? item.clienteUnico : null }
   }
 
   decryptClient(client, access) {
     if (!client || typeof client !== 'object') throw new TypeError('clienteUnico is required.')
-    const key = this.accesses[access].private
+    const key = this.accesses[access].bankPrivate ?? this.accesses[access].private
     return canonicalClient(CLIENT_FIELDS.map(field => decrypt(String(client[field] ?? ''), key)).join('-'))
   }
 
