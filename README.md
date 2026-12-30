@@ -93,6 +93,24 @@ curl -u qa:$MOCK_ADMIN_TOKEN -H 'Content-Type: application/json' -d '{"operation
 
 The other actions are `/portfolio` (`{"firm":"59901","clients":"1-1-5901-1 1-1-5901-3"}`; an empty list lifts the rule), `/settings`, `/forget`, `/clear-faults`, `/revoke` and `/reset`. `GET /__mock/health` needs no password.
 
+## Log
+
+The terminal running the mock prints one line per bank call and per control-panel action, with the time in Mexico City:
+
+```text
+2026-12-30 10:02:11  INFO   token → 200 issued, expires in 3600 s
+2026-12-30 10:02:11  INFO   keys → 200 access 100000, expires 30/12/2026 11:02:11 · folio 202612301002110001
+2026-12-30 10:02:12  INFO   gestiones → 201 accepted 1-1-5901-1 (gestión 41, firm 59901, gestor 590101, action 2, result 812); 1 of 2 used today · folio 202612301002120002
+2026-12-30 10:05:40  WARN   gestiones → 201 rejected 1-1-5901-1 (gestión 43, …): El cliente único alcanzó el máximo de 2 gestiones diarias. · folio …
+2026-12-30 10:06:02  ERROR  token → 401 Credenciales inválidas. (check SCL_API_KEY / SCL_API_SECRET against MOCK_SCL_API_KEY / MOCK_SCL_API_SECRET)
+```
+
+- **INFO:** what the bank accepted or answered: tokens, keys, accepted gestiones with the client's sends used today, searches and panel actions.
+- **WARN:** refusals: rejected gestiones with the bank's reason, bad requests, unknown paths, injected timeouts and panel input errors.
+- **ERROR:** authentication failures (credentials, token, access id) and 5xx answers, including injected ones.
+
+It never prints tokens, keys, credentials or comments. Faults injected from the panel are tagged `[injected fault: …]`.
+
 ## Tests
 
 - `npm test` runs this project's tests: the bank rules, the encryption ADC uses, and the HTTP and control API.

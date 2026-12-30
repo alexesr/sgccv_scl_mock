@@ -309,6 +309,7 @@ export class Bank {
     let overQuota = 0
     const folio = this.folio()
     record.gestiones = []
+    record.problems = [] // per gestión, null when accepted: for the server's log
     for (const item of items) {
       let [gestion, problem] = this.decode(item, headers['x-id-acceso'])
       record.gestiones.push(gestion)
@@ -317,6 +318,7 @@ export class Bank {
         problem = `El cliente único alcanzó el máximo de ${this.dailyLimit} gestiones diarias.`
         overQuota++
       }
+      record.problems.push(problem)
       if (problem !== null) { invalid.push(this.invalidItem(item, problem)); continue }
       this.gestiones.push({ ...gestion, origen: headers['x-id-origen'], recibida: this.now().getTime(), folio })
     }

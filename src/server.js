@@ -39,7 +39,24 @@ export function missingSettings(config) {
     .filter(([key]) => !config[key]).map(([, name]) => name)
 }
 
-export function createMockServer(config, { now } = {}) {
+/**
+ * A one-line-per-event console logger for the running mock: time (Mexico City), level, then the message.
+ * Never given tokens, keys or credentials. Tests create servers without one, so they stay quiet.
+ */
+export function consoleLogger(out = console, clock = () => new Date()) {
+  const line = (level, message) => `${mxDateTime(clock())}  ${level.padEnd(5)}  ${message}`
+  return {
+    info: message => out.log(line('INFO', message)),
+    warn: message => out.warn(line('WARN', message)),
+    error: message => out.error(line('ERROR', message)),
+  }
+}
+
+const SILENT = { info() {}, warn() {}, error() {} }
+const OPERATION_NAMES = { auth: 'token', keys: 'keys', keys_by_id: 'keys by id', submit: 'gestiones', search: 'search' }
+
+export function createMockServer(config, { now, logger = SILENT } = {}) {
+  const log = logger
   const missing = missingSettings(config)
   if (missing.length) throw new Error(`Write ${missing.join(', ')} in the mock's .env file (see .env.example).`)
   const persist = config.statePath !== 'memory'
@@ -52,9 +69,16 @@ export function createMockServer(config, { now } = {}) {
     try {
       const data = JSON.parse(readFileSync(config.statePath, 'utf8'))
       // Credentials or firms changed in .env: start over rather than keep answering with the old ones.
-      if (data.key !== config.key || data.secret !== config.secret || JSON.stringify(data.firms) !== JSON.stringify(config.firms)) return newBank()
-      return Bank.fromJSON(data, { now })
-    } catch {
+      if (data.key !== config.key || data.secret !== config.secret || JSON.stringify(data.firms) !== JSON.stringify(config.firms)) {
+        log.warn('The API key, secret or MOCK_FIRMS changed since the saved state: starting a fresh bank (new keys, no gestiones).')
+        return newBank()
+      }
+      const loaded = Bank.fromJSON(data, { now })
+      log.info(`Loaded the saved state: ${loaded.accepted().length} gestión(es) stored.`)
+      return loaded
+    } catch (error) {
+      if (error.code === 'ENOENT') log.info('No saved state yet: starting a fresh bank.')
+      else log.warn(`Could not read the saved state (${error.message}): starting a fresh bank.`)
       return newBank()
     }
   }
@@ -75,8 +99,14 @@ export function createMockServer(config, { now } = {}) {
       const headers = Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k.toLowerCase(), Array.isArray(v) ? v.at(-1) : String(v)]))
       if (path === PANEL || path.startsWith(PANEL + '/')) return control(req.method, path.slice(PANEL.length) || '/', headers, raw, url, res)
 
-      const result = bank.handle(req.method, path, headers, parseBody(headers, raw))
+      const body = parseBody(headers, raw)
+      const lastBefore = bank.received.at(-1), faultsBefore = bank.pendingFaults()
+      const result = bank.handle(req.method, path, headers, body)
       save()
+      const record = bank.received.at(-1) !== lastBefore ? bank.received.at(-1) : null
+      const injected = record && faultsBefore[record.operation]?.length > (bank.pendingFaults()[record.operation]?.length ?? 0)
+        ? faultsBefore[record.operation][0] : null
+      logBankCall(req.method, path, body, record, injected, result)
       if (result.fault) {
         // Hold the connection past ADC's 20 s timeout, then drop it so the client sees a network failure.
         const timer = setTimeout(() => { holds.delete(timer); req.socket.destroy() }, config.timeoutSeconds * 1000)
@@ -87,9 +117,55 @@ export function createMockServer(config, { now } = {}) {
       send(res, result.status, result.body, result.headers)
     } catch (error) {
       if (!res.headersSent) send(res, error.status ?? 500, { mensaje: error.status ? error.message : 'Mock server error.' })
-      if (!error.status) console.error(error)
+      if (error.status) log.warn(`${req.method} ${req.url} → ${error.status} ${error.message}`)
+      else log.error(`${req.method} ${req.url} → 500 mock server error: ${error.stack ?? error}`)
     }
   })
+
+  // ---------------------------------------------------------------- logging
+
+  /** One line per bank call: what ADC asked for and what the mock answered. Successes INFO, refusals WARN, auth and 5xx ERROR. */
+  function logBankCall(method, path, body, record, injected, result) {
+    if (!record) return log.warn(`${method} ${path} → 404 unknown endpoint (ADC called a path the bank does not have)`)
+    const name = OPERATION_NAMES[record.operation] ?? record.operation
+    const fault = injected === null ? '' : ` [injected fault: ${injected}]`
+    if (result.fault) {
+      const what = result.fault === 'timeout_before' ? 'not processed' : 'processed (a gestión is stored), but the answer is withheld'
+      return log.warn(`${name}: ${what}; holding the connection ${config.timeoutSeconds} s, then dropping it${fault}`)
+    }
+    const status = result.status, answer = result.body ?? {}
+    const folio = answer.folio ?? result.headers?.['x-folio']
+    const tail = `${folio ? ` · folio ${folio}` : ''}${fault}`
+    const reason = [answer.mensaje ?? answer.error_description ?? answer.error, ...(answer.detalles ?? []).filter(Boolean)].filter(Boolean).join(' — ')
+    const level = status === 401 || status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info'
+    if (level !== 'info') {
+      const hint = status === 401 && record.operation === 'auth' ? ' (check SCL_API_KEY / SCL_API_SECRET against MOCK_SCL_API_KEY / MOCK_SCL_API_SECRET)'
+        : status === 401 ? ' (token or access id missing, expired or revoked)' : ''
+      const clients = (record.gestiones ?? []).map(g => g.cliente).filter(Boolean)
+      return log[level](`${name} → ${status} ${reason}${clients.length ? ` · ${clients.join(', ')}` : ''}${hint}${tail}`)
+    }
+    switch (record.operation) {
+      case 'auth':
+        return log.info(`token → ${status} issued, expires in ${answer.expires_in} s${tail}`)
+      case 'keys':
+      case 'keys_by_id':
+        return log.info(`${name} → ${status} access ${answer.resultado?.idAcceso}, expires ${answer.resultado?.fechaHoraExpiracion}${tail}`)
+      case 'search': {
+        const found = answer.resultado?.paginacion?.totalRegistros ?? 0
+        return log.info(`search → ${status} ${record.cliente ?? ''}: ${found} gestión(es), ${body.fechaInicio} to ${body.fechaFin}, page ${body.numeroPagina}${tail}`)
+      }
+      case 'submit': {
+        ;(record.gestiones ?? []).forEach((g, i) => {
+          const describe = `${g.cliente ?? '?'} (gestión ${g.id ?? 'sin id'}, firm ${g.idDespacho ?? '?'}, gestor ${g.idGestor ?? '?'}, action ${g.idAccion}, result ${g.idResultado})`
+          const problem = record.problems?.[i]
+          if (problem) log.warn(`gestiones → ${status} rejected ${describe}: ${problem}${tail}`)
+          else log.info(`gestiones → ${status} accepted ${describe}; ${bank.usedToday(g.cliente)} of ${bank.dailyLimit} used today${tail}`)
+        })
+        if (injected === 'ambiguous_201') log.warn(`gestiones → 201 answered without folio or result (ambiguous success)${fault}`)
+        return undefined
+      }
+    }
+  }
   server.on('close', () => { for (const timer of holds) clearTimeout(timer); holds.clear() })
 
   // ---------------------------------------------------------------- control panel and API
@@ -97,6 +173,7 @@ export function createMockServer(config, { now } = {}) {
   function control(method, action, headers, raw, url, res) {
     if (action === '/health' && method === 'GET') return send(res, 200, { ok: true })
     if (!adminAuthorized(headers)) {
+      if (headers.authorization) log.warn(`panel ${method} ${action} → 401 wrong MOCK_ADMIN_TOKEN`)
       res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="SCL mock", charset="UTF-8"', 'Content-Type': 'text/plain; charset=utf-8' })
       return res.end('Unauthorized\n')
     }
@@ -113,13 +190,15 @@ export function createMockServer(config, { now } = {}) {
     const isJson = /^application\/json\s*(;|$)/i.test(headers['content-type'] ?? '')
     if (!isForm && !isJson) return send(res, 415, { mensaje: 'Use application/json, or the panel forms.' })
     const input = parseBody(headers, raw)
-    if (isForm && input.csrf !== csrf()) return send(res, 403, { mensaje: 'Invalid CSRF token.' })
+    if (isForm && input.csrf !== csrf()) { log.warn(`panel ${action} → 403 invalid CSRF token (reload the panel)`); return send(res, 403, { mensaje: 'Invalid CSRF token.' }) }
     let message
     try {
       message = apply(action, input)
       save()
+      log.info(`panel ${action}: ${message}`)
     } catch (e) {
       if (!(e instanceof RangeError || e instanceof TypeError)) throw e
+      log.warn(`panel ${action} → 422 ${e.message}`)
       return isForm ? redirect(res, 'error', e.message) : send(res, 422, { mensaje: e.message })
     }
     return isForm ? redirect(res, 'ok', message) : send(res, 200, { mensaje: message })
